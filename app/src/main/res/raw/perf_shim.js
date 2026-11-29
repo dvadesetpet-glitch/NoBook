@@ -62,11 +62,10 @@
         // viewport edge during scroll. Comment bubble containers have class "m" (no "nb");
         // avatar circles have class "m nb" and are excluded so their circular clip stays.
         '[data-mcomponent="MContainer"]:not(.nb){clip-path:none!important}' +
-        // bg-s2 is the gray bubble body. The clip-path on the outer container gave it rounded
-        // corners; now that clip-path is gone we restore rounding directly — CSS wins over any
-        // inline style reset Facebook does on this element.
-        // overflow:hidden clips children to the border-radius without GPU layer promotion.
-        '.bg-s2{border-radius:18px!important;overflow:hidden!important}' +
+        // bg-s2 is the gray bubble body. overflow:hidden clips children to the rounded corners.
+        // border-radius is applied via inline !important in JS below — FB's own stylesheet has a
+        // later ".bg-s2{border-radius:0px!important}" that defeats any stylesheet !important here.
+        '.bg-s2{overflow:hidden!important}' +
         // Inner mcomponent elements inside comment bubbles that also get clip-path applied.
         '.bg-s2 [data-mcomponent]:not(.nb){clip-path:none!important}';
     (document.head || document.documentElement).appendChild(style);
@@ -98,6 +97,8 @@
 
     // Also clear clip-path that arrived in server-rendered HTML (before shim ran, so no setter
     // intercept caught it). childList NativeMO fires before paint when elements are inserted.
+    // Also applies border-radius inline !important — FB's stylesheet resets to 0px !important
+    // after our style tag, so only an inline !important wins the cascade.
     function _nbClearCp(root) {
         if (root.nodeType !== 1) return;
         if (root.dataset && root.dataset.mcomponent && !root.classList.contains('nb') && root.style.clipPath)
@@ -105,6 +106,11 @@
         var subs = root.querySelectorAll ? root.querySelectorAll('[data-mcomponent]:not(.nb)') : [];
         for (var k = 0; k < subs.length; k++)
             if (subs[k].style.clipPath) subs[k].style.clipPath = '';
+        if (root.classList && root.classList.contains('bg-s2') && !root.classList.contains('nb'))
+            root.style.setProperty('border-radius', '18px', 'important');
+        var bubs = root.querySelectorAll ? root.querySelectorAll('.bg-s2:not(.nb)') : [];
+        for (var m = 0; m < bubs.length; m++)
+            bubs[m].style.setProperty('border-radius', '18px', 'important');
     }
     // Initial scan for elements already in DOM when shim runs.
     _nbClearCp(document.body);
