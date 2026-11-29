@@ -338,6 +338,8 @@ fun NobookWebView(
             val webView = runCatching { state.nativeWebView }.getOrNull()
                 ?: return@LifecycleEventObserver
             when (event) {
+                // ON_STOP: app fully hidden — pause media via JS then suspend the WebView.
+                // JS runs before onPause() so the WebView doesn't suspend its own queue first.
                 Lifecycle.Event.ON_STOP -> {
                     webView.evaluateJavascript(
                         "document.querySelectorAll('video,audio').forEach(m=>{try{m.pause()}catch(e){}})",
