@@ -71,10 +71,33 @@
         '.bg-s2 [data-mcomponent]:not(.nb){clip-path:none!important}';
     (document.head || document.documentElement).appendChild(style);
 
-    // clip-path arrives in server-rendered HTML (not set dynamically), so a style-attribute
-    // MutationObserver never fires for it. We need a childList scan that clears the inline
-    // value as soon as elements are inserted. NativeMO fires synchronously in the microtask
-    // queue, before paint. Avatar circles carry class "nb" and are excluded.
+    // Block every JS path that can set clip-path on a comment bubble container.
+    // ownerElement links CSSStyleDeclaration back to its element (Chromium implementation detail).
+    function _nbIsBubble(el) {
+        return el && el.dataset && el.dataset.mcomponent && !el.classList.contains('nb');
+    }
+    var _origCPDesc = Object.getOwnPropertyDescriptor(CSSStyleDeclaration.prototype, 'clipPath');
+    if (_origCPDesc && _origCPDesc.set) {
+        Object.defineProperty(CSSStyleDeclaration.prototype, 'clipPath', {
+            get: _origCPDesc.get,
+            set: function(val) { if (!_nbIsBubble(this.ownerElement)) _origCPDesc.set.call(this, val); },
+            configurable: true
+        });
+    }
+    var _origSP = CSSStyleDeclaration.prototype.setProperty;
+    CSSStyleDeclaration.prototype.setProperty = function(prop, val, prio) {
+        if (prop === 'clip-path' && _nbIsBubble(this.ownerElement)) return;
+        _origSP.call(this, prop, val, prio);
+    };
+    var _origSA = Element.prototype.setAttribute;
+    Element.prototype.setAttribute = function(name, val) {
+        if (name === 'style' && val && val.indexOf('clip-path') > -1 && _nbIsBubble(this))
+            val = val.replace(/clip-path\s*:[^;]+;?\s*/g, '');
+        _origSA.call(this, name, val);
+    };
+
+    // Also clear clip-path that arrived in server-rendered HTML (before shim ran, so no setter
+    // intercept caught it). childList NativeMO fires before paint when elements are inserted.
     function _nbClearCp(root) {
         if (root.nodeType !== 1) return;
         if (root.dataset && root.dataset.mcomponent && !root.classList.contains('nb') && root.style.clipPath)
