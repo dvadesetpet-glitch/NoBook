@@ -6,13 +6,14 @@
     var imgs = (root.querySelectorAll || function() { return []; }).call(root, 'img');
     for (var i = 0; i < imgs.length; i++) {
       var img = imgs[i];
-      // Skip avatar images and images already inside a text bubble
       if (img.closest('.nb') || img.closest('.bg-s2')) continue;
-      // Find the comment row
       var row = img.closest('.m');
       if (!row || row.classList.contains('nb')) continue;
-      // If the row has no text bubble, it's a sticker-only comment
-      if (!row.querySelector('.bg-s2')) row.style.display = 'none';
+      if (row.querySelector('.bg-s2')) continue;
+      // Only hide if the parent comment list already has text bubbles — confirms we're in a
+      // real comment thread, not a search/feed row that happens to have no .bg-s2.
+      if (!row.parentElement || !row.parentElement.querySelector('.bg-s2')) continue;
+      row.style.display = 'none';
     }
   }
 
