@@ -78,7 +78,8 @@ class MainViewModel(
             Script(true, R.raw.story_reactions, "story_reactions.js", fetchRemote = false),
             Script(settings.hideStories.value, R.raw.hide_stories, "hide_stories.js", fetchRemote = false),
             Script(settings.hidePeopleYouMayKnow.value, R.raw.hide_pymk, "hide_pymk.js", fetchRemote = false),
-            Script(settings.hideGroups.value, R.raw.hide_groups, "hide_groups.js", fetchRemote = false)
+            Script(settings.hideGroups.value, R.raw.hide_groups, "hide_groups.js", fetchRemote = false),
+            Script(true, R.raw.hide_comment_stickers, "hide_comment_stickers.js", fetchRemote = false)
         )
 
         viewModelScope.launch {
