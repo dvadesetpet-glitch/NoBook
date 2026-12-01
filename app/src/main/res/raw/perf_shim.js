@@ -75,60 +75,87 @@
     function _nbIsBubble(el) {
         return el && el.dataset && el.dataset.mcomponent && !el.classList.contains('nb');
     }
+    // FB applies clip-path to comment bubble containers but NOT to search/feed containers.
+    // Intercepting that clip-path is the reliable discriminator: mark the container, then apply
+    // border-radius to its .bg-s2 children (FB's own stylesheet resets border-radius to 0px
+    // !important, so only inline !important wins).
+    function _nbMarkCommentContainer(el) {
+        if (el._nbCC) return;
+        el._nbCC = true;
+        var bubs = el.querySelectorAll ? el.querySelectorAll('.bg-s2:not(.nb)') : [];
+        for (var i = 0; i < bubs.length; i++)
+            bubs[i].style.setProperty('border-radius', '18px', 'important');
+    }
     var _origCPDesc = Object.getOwnPropertyDescriptor(CSSStyleDeclaration.prototype, 'clipPath');
     if (_origCPDesc && _origCPDesc.set) {
         Object.defineProperty(CSSStyleDeclaration.prototype, 'clipPath', {
             get: _origCPDesc.get,
-            set: function(val) { if (!_nbIsBubble(this.ownerElement)) _origCPDesc.set.call(this, val); },
+            set: function(val) {
+                if (!_nbIsBubble(this.ownerElement)) { _origCPDesc.set.call(this, val); return; }
+                _nbMarkCommentContainer(this.ownerElement);
+            },
             configurable: true
         });
     }
     var _origSP = CSSStyleDeclaration.prototype.setProperty;
     CSSStyleDeclaration.prototype.setProperty = function(prop, val, prio) {
-        if (prop === 'clip-path' && _nbIsBubble(this.ownerElement)) return;
+        if (prop === 'clip-path' && _nbIsBubble(this.ownerElement)) {
+            _nbMarkCommentContainer(this.ownerElement);
+            return;
+        }
         _origSP.call(this, prop, val, prio);
     };
     var _origSA = Element.prototype.setAttribute;
     Element.prototype.setAttribute = function(name, val) {
-        if (name === 'style' && val && val.indexOf('clip-path') > -1 && _nbIsBubble(this))
+        if (name === 'style' && val && val.indexOf('clip-path') > -1 && _nbIsBubble(this)) {
+            _nbMarkCommentContainer(this);
             val = val.replace(/clip-path\s*:[^;]+;?\s*/g, '');
+        }
         _origSA.call(this, name, val);
     };
 
-    // Also clear clip-path that arrived in server-rendered HTML (before shim ran, so no setter
-    // intercept caught it). childList NativeMO fires before paint when elements are inserted.
-    // Also applies border-radius inline !important — FB's stylesheet resets to 0px !important
-    // after our style tag, so only an inline !important wins the cascade.
+    // Clear clip-path from server-rendered HTML; mark those containers as comment containers
+    // and apply border-radius to their .bg-s2 children. For later-added nodes, the interceptors
+    // above handle marking when FB sets clip-path via JS.
     function _nbClearCp(root) {
         if (root.nodeType !== 1) return;
-        if (root.dataset && root.dataset.mcomponent && !root.classList.contains('nb') && root.style.clipPath)
+        if (root.dataset && root.dataset.mcomponent && !root.classList.contains('nb') && root.style.clipPath) {
             root.style.clipPath = '';
+            _nbMarkCommentContainer(root);
+        }
         var subs = root.querySelectorAll ? root.querySelectorAll('[data-mcomponent]:not(.nb)') : [];
-        for (var k = 0; k < subs.length; k++)
-            if (subs[k].style.clipPath) subs[k].style.clipPath = '';
-        if (root.classList && root.classList.contains('bg-s2') && !root.classList.contains('nb'))
-            root.style.setProperty('border-radius', '18px', 'important');
+        for (var k = 0; k < subs.length; k++) {
+            if (subs[k].style.clipPath) {
+                subs[k].style.clipPath = '';
+                _nbMarkCommentContainer(subs[k]);
+            }
+        }
+        if (root.classList && root.classList.contains('bg-s2') && !root.classList.contains('nb')) {
+            var mc = root.closest('[data-mcomponent]');
+            if (mc && mc._nbCC) root.style.setProperty('border-radius', '18px', 'important');
+        }
         var bubs = root.querySelectorAll ? root.querySelectorAll('.bg-s2:not(.nb)') : [];
-        for (var m = 0; m < bubs.length; m++)
-            bubs[m].style.setProperty('border-radius', '18px', 'important');
+        for (var m = 0; m < bubs.length; m++) {
+            var mc2 = bubs[m].closest('[data-mcomponent]');
+            if (mc2 && mc2._nbCC) bubs[m].style.setProperty('border-radius', '18px', 'important');
+        }
     }
-    // Initial scan for elements already in DOM when shim runs.
     _nbClearCp(document.body);
-    // Watch for elements added later (FB renders comments lazily via JSON hydration).
     new NativeMO(function(muts) {
         for (var i = 0; i < muts.length; i++) {
             var added = muts[i].addedNodes;
             for (var j = 0; j < added.length; j++) _nbClearCp(added[j]);
         }
     }).observe(document.body, { childList: true, subtree: true });
-    // Also watch style attribute mutations as a fallback for any device where FB sets
-    // clip-path dynamically via JS (IO callback) rather than in server HTML.
     new NativeMO(function(muts) {
         for (var i = 0; i < muts.length; i++) {
             var el = muts[i].target;
             if (el.nodeType !== 1 || el.classList.contains('nb')) continue;
             if (!el.style.clipPath) continue;
-            if (el.dataset && el.dataset.mcomponent) el.style.clipPath = '';
+            if (el.dataset && el.dataset.mcomponent) {
+                el.style.clipPath = '';
+                _nbMarkCommentContainer(el);
+            }
         }
     }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['style'] });
 })();
