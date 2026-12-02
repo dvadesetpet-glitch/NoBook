@@ -43,6 +43,11 @@
         [role="button"][data-mcomponent="MContainer"][aria-label^="View "][aria-label*="story" i] {
             border-radius: 12px !important; overflow: hidden !important;
         }
+        /* Group picture in post headers: rounded square, radius/size as in the official app
+           (8dp on 40dp). People and pages are already circles. shortcut: English label. */
+        [role="button"][aria-label$="group profile picture" i] {
+            border-radius: 20% !important; overflow: hidden !important;
+        }
         /* Avatars (post headers, composer) never grow past their frame. Story ring avatars are
            excluded in JS (they sit inside a role=button and need no clamping). */
         [data-nb-avatar] > img { max-width: 100% !important; max-height: 100% !important; }
