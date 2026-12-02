@@ -39,4 +39,7 @@ interface AccountDao {
 
     @Query("DELETE FROM accounts WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM watch_history WHERE accountId = :accountId")
+    suspend fun deleteHistoryOf(accountId: Long)
 }

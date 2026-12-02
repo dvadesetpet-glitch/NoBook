@@ -66,8 +66,11 @@
 **Integration:**
 - Settings dialog → "Accounts" button → AccountManagementScreen
 - Click account → viewModel.switchAccount(id) → activity.recreate(); onCreated puts the new WebView into that account's profile (`utils/webViewProfiles.kt`, androidx.webkit MULTI_PROFILE)
-- No active account = default WebView profile (the original login). Each account has its own profile and needs one login. Watch history is shared
-- Delete button → viewModel.removeAccount(id) → wipeAccountProfile(id)
+- No active account = default WebView profile (the original login). Each account has its own profile and needs one login. Watch history is per account (DB v2, `watch_history.accountId`, 0 = original login)
+- Delete button → confirmation → viewModel.removeAccount(id) (also deletes its history) → wipeAccountProfile(id)
+- UI tests: run with `adb shell am instrument -w com.ycngmn.nobook.test.test/androidx.test.runner.AndroidJUnitRunner`; `connectedAndroidTest` uninstalls the app and its login
+- Reel/story/group-picture corners: `markCards()` in official_layout.js matches by shape (labels are localized)
+- versionName reset to 1.60 (next release after v1.59); versionCode keeps increasing (42)
 - Add button → AddAccountDialog → viewModel.addAccount(name, email)
 
 **Key files created:**

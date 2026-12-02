@@ -14,7 +14,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,6 +49,24 @@ fun AccountManagementScreen(
 ) {
     val accounts by viewModel.accounts.collectAsState()
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingDeleteId by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    accounts.find { it.id == pendingDeleteId }?.let { account ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteId = null },
+            title = { Text("Remove ${account.name}?") },
+            text = { Text("Its login and watch history on this device will be deleted.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDeleteId = null
+                    onAccountDelete(account)
+                }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteId = null }) { Text("Cancel") }
+            }
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -97,7 +117,7 @@ fun AccountManagementScreen(
                         AccountItem(
                             account = account,
                             onSwitchClick = { onAccountSwitch(account) },
-                            onDeleteClick = { onAccountDelete(account) }
+                            onDeleteClick = { pendingDeleteId = account.id }
                         )
                     }
                 }

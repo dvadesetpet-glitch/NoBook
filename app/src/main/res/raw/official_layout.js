@@ -34,20 +34,12 @@
         [data-nb-composer] * { font-size: 15px !important; }
         /* Prevent the camera-button label ("Fotografija") from wrapping to two lines. */
         [data-nb-composer] ~ * * { white-space: nowrap !important; overflow: hidden !important; }
-        /* Reel cards in the feed: corner radius measured in the official app (16dp).
-           shortcut: matches the English label ("View reel video from ..."), add others if needed. */
-        [role="button"][data-mcomponent="MContainer"][aria-label*="reel video" i] {
-            border-radius: 16px !important; overflow: hidden !important;
-        }
-        /* Story cards, 12dp as in the official app. shortcut: English label ("View X's story"). */
-        [role="button"][data-mcomponent="MContainer"][aria-label^="View "][aria-label*="story" i] {
-            border-radius: 12px !important; overflow: hidden !important;
-        }
-        /* Group picture in post headers: rounded square, radius/size as in the official app
-           (8dp on 40dp). People and pages are already circles. shortcut: English label. */
-        [role="button"][aria-label$="group profile picture" i] {
-            border-radius: 20% !important; overflow: hidden !important;
-        }
+        /* Corner radii measured in the official app; markCards() tells the cards apart.
+           Group pictures are 8dp on 40dp there; people and pages are already circles. */
+        [data-nb-card] { overflow: hidden !important; }
+        [data-nb-card="reel"] { border-radius: 16px !important; }
+        [data-nb-card="story"] { border-radius: 12px !important; }
+        [data-nb-card="group"] { border-radius: 20% !important; }
         /* Avatars (post headers, composer) never grow past their frame. Story ring avatars are
            excluded in JS (they sit inside a role=button and need no clamping). */
         [data-nb-avatar] > img { max-width: 100% !important; max-height: 100% !important; }
@@ -235,6 +227,37 @@
             if (r.width > 0 && r.width <= 64 && r.height > 0 && r.height <= 64) el.setAttribute('data-nb-avatar', '1');
         });
     };
+
+    // Cards are told apart by shape, because Facebook's aria-labels are localized.
+    const IMAGE = '[data-mcomponent*="Image"]';
+    const cardKind = (el) => {
+        const r = el.getBoundingClientRect();
+        if (!r.width || !el.querySelector(IMAGE + ', img, video')) return null;
+        const ratio = r.height / r.width;
+        const home = location.pathname === '/' || location.pathname === '/home.php';
+        const vw = window.innerWidth;
+        // Story: narrow portrait card in the home tray, about 0.28 of the screen (99px of 360).
+        if (home && r.width >= vw * 0.22 && r.width <= vw * 0.34 && ratio >= 1.6 && ratio <= 1.9) return 'story';
+        // Reel: portrait card with a margin on both sides (photos and videos are full width).
+        if (home && r.width >= vw * 0.9 && r.width <= vw * 0.97 && ratio >= 1 && ratio <= 1.9) return 'reel';
+        // Group picture: header square with the author's smaller picture over its bottom right.
+        if (r.width < 36 || r.width > 56 || Math.abs(ratio - 1) > 0.05 || r.left > 20) return null;
+        const row = el.parentElement?.parentElement?.parentElement;
+        const overlapped = row && Array.from(row.querySelectorAll(IMAGE)).some((other) => {
+            const o = other.getBoundingClientRect();
+            return o.width >= 18 && o.width < r.width * 0.75 && o.left > r.left + r.width * 0.3 &&
+                o.left < r.right && o.top > r.top + r.height * 0.25 && o.top < r.bottom;
+        });
+        return overlapped ? 'group' : null;
+    };
+    const markCards = () => {
+        document.querySelectorAll('[role="button"][data-mcomponent="MContainer"]').forEach((el) => {
+            const kind = cardKind(el);
+            if (kind && el.getAttribute('data-nb-card') !== kind) el.setAttribute('data-nb-card', kind);
+        });
+    };
+    markCards();
+    setInterval(markCards, 500);
 
     // Dark mode: the WebView's darkening leaves the mid-grey screen background (it shows as the
     // bars between posts) as it is, so those screens get marked and repainted.

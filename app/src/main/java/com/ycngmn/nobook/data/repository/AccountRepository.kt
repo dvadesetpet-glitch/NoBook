@@ -23,6 +23,7 @@ class AccountRepository(private val dao: AccountDao) {
     }
 
     suspend fun removeAccount(accountId: Long) {
+        dao.deleteHistoryOf(accountId)
         dao.deleteById(accountId)
     }
 

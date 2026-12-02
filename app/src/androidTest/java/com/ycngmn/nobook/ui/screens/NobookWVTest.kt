@@ -1,10 +1,12 @@
 package com.ycngmn.nobook.ui.screens
 
-import androidx.activity.compose.setContent
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebView
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ycngmn.nobook.MainActivity
-import com.ycngmn.nobook.ui.theme.NobookTheme
+import org.junit.Assert.assertNotSame
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,41 +17,37 @@ class NobookWVTest {
     @get:Rule
     val composeTestRule = createAndroidComposeRule<MainActivity>()
 
-    @Test
-    fun testWebViewInitializes() {
-        composeTestRule.activity.setContent {
-            NobookTheme {
-                NobookWebView(url = "https://facebook.com/")
-            }
-        }
+    private fun View.findWebView(): WebView? = when (this) {
+        is WebView -> this
+        is ViewGroup -> (0 until childCount).firstNotNullOfOrNull { getChildAt(it).findWebView() }
+        else -> null
+    }
 
-        // Verify WebView is rendered
-        composeTestRule.waitForIdle()
+    private fun webView(): WebView? {
+        val activity = composeTestRule.activity
+        return composeTestRule.runOnUiThread { activity.window.decorView.findWebView() }
+    }
+
+    private fun awaitFacebook(): WebView {
+        composeTestRule.waitUntil(30_000) {
+            val view = webView() ?: return@waitUntil false
+            composeTestRule.runOnUiThread { view.url.orEmpty().contains("facebook.com") }
+        }
+        return webView()!!
     }
 
     @Test
-    fun testWebViewLoadsUrl() {
-        val testUrl = "https://facebook.com/"
-
-        composeTestRule.activity.setContent {
-            NobookTheme {
-                NobookWebView(url = testUrl)
-            }
-        }
-
-        composeTestRule.waitForIdle()
-        // Additional assertions for URL loading can be added
+    fun loadsFacebookInAWebView() {
+        awaitFacebook()
     }
 
+    // Switching accounts recreates the Activity; this used to crash with "WebView is not initialized".
     @Test
-    fun testWebViewBackHandler() {
-        composeTestRule.activity.setContent {
-            NobookTheme {
-                NobookWebView(url = "https://facebook.com/")
-            }
-        }
+    fun survivesActivityRecreation() {
+        val before = awaitFacebook()
 
-        composeTestRule.waitForIdle()
-        // Test back handler behavior
+        composeTestRule.activityRule.scenario.recreate()
+
+        assertNotSame(before, awaitFacebook())
     }
 }

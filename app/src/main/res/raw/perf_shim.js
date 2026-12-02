@@ -70,8 +70,8 @@
         '.bg-s2 [data-mcomponent]:not(.nb){clip-path:none!important}';
     (document.head || document.documentElement).appendChild(style);
 
-    // Block every JS path that can set clip-path on a comment bubble container.
-    // ownerElement links CSSStyleDeclaration back to its element (Chromium implementation detail).
+    // Strip clip-path from comment bubble containers: from style attributes as they are set (below)
+    // and, for anything set another way, through the observers further down.
     function _nbIsBubble(el) {
         return el && el.dataset && el.dataset.mcomponent && !el.classList.contains('nb');
     }
@@ -86,25 +86,6 @@
         for (var i = 0; i < bubs.length; i++)
             bubs[i].style.setProperty('border-radius', '18px', 'important');
     }
-    var _origCPDesc = Object.getOwnPropertyDescriptor(CSSStyleDeclaration.prototype, 'clipPath');
-    if (_origCPDesc && _origCPDesc.set) {
-        Object.defineProperty(CSSStyleDeclaration.prototype, 'clipPath', {
-            get: _origCPDesc.get,
-            set: function(val) {
-                if (!_nbIsBubble(this.ownerElement)) { _origCPDesc.set.call(this, val); return; }
-                _nbMarkCommentContainer(this.ownerElement);
-            },
-            configurable: true
-        });
-    }
-    var _origSP = CSSStyleDeclaration.prototype.setProperty;
-    CSSStyleDeclaration.prototype.setProperty = function(prop, val, prio) {
-        if (prop === 'clip-path' && _nbIsBubble(this.ownerElement)) {
-            _nbMarkCommentContainer(this.ownerElement);
-            return;
-        }
-        _origSP.call(this, prop, val, prio);
-    };
     var _origSA = Element.prototype.setAttribute;
     Element.prototype.setAttribute = function(name, val) {
         if (name === 'style' && val && val.indexOf('clip-path') > -1 && _nbIsBubble(this)) {

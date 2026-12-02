@@ -6,7 +6,9 @@ import kotlinx.coroutines.flow.Flow
 
 class WatchHistoryRepository(private val dao: WatchHistoryDao) {
     suspend fun addWatch(url: String, title: String?, thumbnail: String?) {
-        dao.insert(WatchHistory(url = url, title = title, thumbnail = thumbnail))
+        dao.insert(
+            WatchHistory(url = url, title = title, thumbnail = thumbnail, accountId = dao.currentAccountId())
+        )
     }
 
     fun getRecentHistory(limit: Int = 50): Flow<List<WatchHistory>> {
