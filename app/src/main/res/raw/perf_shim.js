@@ -52,6 +52,19 @@
         onAdd: fn => _nbAdd.push(fn)
     };
 
+    // Fix: FB sets inline height on .bg-s3 (search history pill label containers) which clips
+    // multi-line content (name + badge). Inline style beats any CSS !important, so we override via JS.
+    function _nbFixSearchPills(root) {
+        var pills = (root.querySelectorAll || function() { return []; }).call(root, '.bg-s3');
+        for (var i = 0; i < pills.length; i++)
+            pills[i].style.setProperty('height', 'auto', 'important');
+    }
+    _nbScan.push(function() { _nbFixSearchPills(document); });
+    _nbAdd.push(function(nodes) {
+        for (var i = 0; i < nodes.length; i++)
+            if (nodes[i].nodeType === 1) _nbFixSearchPills(nodes[i]);
+    });
+
     const style = document.createElement('style');
     style.textContent =
         '[role="menuitem"]{height:auto!important;min-height:48px}' +
