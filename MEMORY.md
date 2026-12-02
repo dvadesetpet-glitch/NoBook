@@ -65,8 +65,9 @@
 
 **Integration:**
 - Settings dialog → "Accounts" button → AccountManagementScreen
-- Click account → viewModel.switchAccount(id) → accountVM.refreshActiveAccount() → navigator.reload()
-- Delete button → viewModel.removeAccount(id)
+- Click account → viewModel.switchAccount(id) → activity.recreate(); onCreated puts the new WebView into that account's profile (`utils/webViewProfiles.kt`, androidx.webkit MULTI_PROFILE)
+- No active account = default WebView profile (the original login). Each account has its own profile and needs one login. Watch history is shared
+- Delete button → viewModel.removeAccount(id) → wipeAccountProfile(id)
 - Add button → AddAccountDialog → viewModel.addAccount(name, email)
 
 **Key files created:**
@@ -249,7 +250,7 @@ SettingsDialog(
 ### Common Pitfalls
 - **WebView cleanup:** Must call destroy() in DisposableEffect onDispose, not just removeAllViews()
 - **DAO flow vs suspend:** Use Flow<T> for reactive updates, suspend fun for one-shot queries
-- **Account switching:** Requires navigator.reload() to clear old session cookies
+- **Account switching:** a WebView cannot change profile once used; recreate the Activity. `setProfile` must be the first call in onCreated, and effects can run before the WebView exists
 - **JS bridge arguments:** Must be types Java/Kotlin can serialize (String, Int, etc.)
 
 ### Performance Considerations

@@ -43,4 +43,5 @@
     <string name="enable_copy_to_clipboard_button_on_media_view">Prikaži gumb za kopiranje u međuspremnik pri pregledu medija</string>
     <string name="nobook_settings">Postavke Nobooka</string>
     <string name="not_supported">Nije podržano</string>
+    <string name="accounts_not_supported">Za odvojene račune potreban je noviji Android System WebView</string>
 </resources>

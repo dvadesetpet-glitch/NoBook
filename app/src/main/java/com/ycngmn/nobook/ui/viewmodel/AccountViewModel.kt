@@ -20,14 +20,7 @@ class AccountViewModel(
     val accountCount: StateFlow<Int> = repository.getAccountCount()
         .stateIn(viewModelScope, started = kotlinx.coroutines.flow.SharingStarted.Lazily, initialValue = 0)
 
-    var activeAccount: Account? = null
-        private set
-
-    init {
-        viewModelScope.launch {
-            activeAccount = repository.getActiveAccount()
-        }
-    }
+    suspend fun activeAccountId(): Long? = repository.getActiveAccount()?.id
 
     fun addAccount(name: String, email: String) {
         viewModelScope.launch {
@@ -35,23 +28,17 @@ class AccountViewModel(
         }
     }
 
-    fun switchAccount(accountId: Long) {
+    fun switchAccount(accountId: Long, onSwitched: () -> Unit) {
         viewModelScope.launch {
             repository.switchAccount(accountId)
-            activeAccount = repository.getActiveAccount()
+            onSwitched()
         }
     }
 
-    fun removeAccount(accountId: Long) {
+    fun removeAccount(accountId: Long, onRemoved: () -> Unit) {
         viewModelScope.launch {
             repository.removeAccount(accountId)
-            activeAccount = repository.getActiveAccount()
-        }
-    }
-
-    fun refreshActiveAccount() {
-        viewModelScope.launch {
-            activeAccount = repository.getActiveAccount()
+            onRemoved()
         }
     }
 

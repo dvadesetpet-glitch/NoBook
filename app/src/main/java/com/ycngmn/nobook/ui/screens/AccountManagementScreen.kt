@@ -41,7 +41,8 @@ import com.ycngmn.nobook.ui.viewmodel.AccountViewModel
 @Composable
 fun AccountManagementScreen(
     onBackClick: () -> Unit,
-    onAccountSwitch: (Long) -> Unit,
+    onAccountSwitch: (Account) -> Unit,
+    onAccountDelete: (Account) -> Unit,
     viewModel: AccountViewModel
 ) {
     val accounts by viewModel.accounts.collectAsState()
@@ -95,11 +96,8 @@ fun AccountManagementScreen(
                     items(accounts, key = { it.id }) { account ->
                         AccountItem(
                             account = account,
-                            onSwitchClick = {
-                                viewModel.switchAccount(account.id)
-                                onAccountSwitch(account.id)
-                            },
-                            onDeleteClick = { viewModel.removeAccount(account.id) }
+                            onSwitchClick = { onAccountSwitch(account) },
+                            onDeleteClick = { onAccountDelete(account) }
                         )
                     }
                 }

@@ -3,7 +3,6 @@ package com.ycngmn.nobook.ui.screens
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.view.View
-import android.webkit.CookieManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -56,7 +55,10 @@ import com.ycngmn.nobook.ui.viewmodel.WatchHistoryViewModel
 import com.ycngmn.nobook.utils.DESKTOP_USER_AGENT
 import com.ycngmn.nobook.utils.MessengerLinks
 import com.ycngmn.nobook.utils.ExternalRequestInterceptor
+import com.ycngmn.nobook.utils.applyAccountProfile
 import com.ycngmn.nobook.utils.fileChooserWebViewParams
+import com.ycngmn.nobook.utils.isMultiAccountSupported
+import com.ycngmn.nobook.utils.wipeAccountProfile
 import com.ycngmn.nobook.utils.jsBridge.AdFilteringBridge
 import com.ycngmn.nobook.utils.jsBridge.ClipboardBridge
 import com.ycngmn.nobook.utils.jsBridge.DownloadBridge
@@ -67,6 +69,7 @@ import com.ycngmn.nobook.utils.jsBridge.WatchHistoryBridge
 import com.ycngmn.nobook.utils.rememberAutoDesktop
 import com.ycngmn.nobook.utils.rememberImeHeight
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 
 private const val HOME_URL = "https://m.facebook.com/"
@@ -101,14 +104,17 @@ fun NobookWebView(
     // Messenger only works in the desktop layout, so the user agent follows the page being opened.
     val desktopSetting by rememberUpdatedState(settingsVM.desktopLayout.collectAsState().value)
     var appliedUserAgent by remember { mutableStateOf<String?>(null) }
-    /** Returns true when it switched from one user agent to another (not on the first set). */
+    fun userAgentFor(forUrl: String?) =
+        if (desktopSetting || MessengerLinks.needsDesktopSite(forUrl)) DESKTOP_USER_AGENT else ""
+    /** Returns true when it switched the user agent. */
     fun applyUserAgent(forUrl: String?): Boolean {
-        val ua = if (desktopSetting || MessengerLinks.needsDesktopSite(forUrl)) DESKTOP_USER_AGENT else ""
+        // null = no WebView yet (effects can run before it exists); onCreated sets the first one.
+        if (appliedUserAgent == null) return false
+        val ua = userAgentFor(forUrl)
         if (ua == appliedUserAgent) return false
-        val switched = appliedUserAgent != null
         state.nativeWebView.settings.userAgentString = ua
         appliedUserAgent = ua
-        return switched
+        return true
     }
 
     val navigator = rememberWebViewNavigator(
@@ -375,6 +381,14 @@ fun NobookWebView(
         captureBackPresses = false,
         onCreated = { webView ->
 
+            // First, before anything else touches the WebView. Blocking: a one-row query that has
+            // to be answered before the first page load.
+            val cookieManager = applyAccountProfile(webView, runBlocking { accountVM.activeAccountId() })
+
+            // The library copies this onto the WebView right after onCreated, before the first load.
+            appliedUserAgent = userAgentFor(url)
+            state.webSettings.customUserAgentString = appliedUserAgent
+
             // Runs before the page's own scripts: hide the Facebook wordmark at once so it does
             // not flash before brand_logo.js (injected after load) swaps in the noBook text.
             if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
@@ -387,7 +401,6 @@ fun NobookWebView(
                 }
             }
 
-            val cookieManager = CookieManager.getInstance()
             cookieManager.setAcceptCookie(true)
             cookieManager.setAcceptThirdPartyCookies(webView, true)
             cookieManager.flush()
@@ -454,12 +467,30 @@ fun NobookWebView(
         }
     )
 
+    // A WebView cannot change profile once used: a new Activity builds a new one.
+    fun restartForAccount() {
+        showAccountManagement = false
+        isLoading = true
+        activity?.recreate()
+    }
+
     if (showAccountManagement) {
         AccountManagementScreen(
             onBackClick = { showAccountManagement = false },
-            onAccountSwitch = { accountId ->
-                accountVM.refreshActiveAccount()
-                navigator.reload()
+            onAccountSwitch = { account ->
+                if (!isMultiAccountSupported()) {
+                    Toast.makeText(context, R.string.accounts_not_supported, Toast.LENGTH_LONG).show()
+                } else if (account.isActive) {
+                    showAccountManagement = false
+                } else {
+                    accountVM.switchAccount(account.id) { restartForAccount() }
+                }
+            },
+            onAccountDelete = { account ->
+                accountVM.removeAccount(account.id) {
+                    wipeAccountProfile(account.id)
+                    if (account.isActive) restartForAccount()
+                }
             },
             viewModel = accountVM
         )
