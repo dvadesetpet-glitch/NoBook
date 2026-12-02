@@ -34,6 +34,11 @@
         [data-nb-composer] * { font-size: 15px !important; }
         /* Prevent the camera-button label ("Fotografija") from wrapping to two lines. */
         [data-nb-composer] ~ * * { white-space: nowrap !important; overflow: hidden !important; }
+        /* Reel cards in the feed: corner radius measured in the official app (16dp).
+           shortcut: matches the English label ("View reel video from ..."), add others if needed. */
+        [role="button"][data-mcomponent="MContainer"][aria-label*="reel video" i] {
+            border-radius: 16px !important; overflow: hidden !important;
+        }
         /* Avatars (post headers, composer) never grow past their frame. Story ring avatars are
            excluded in JS (they sit inside a role=button and need no clamping). */
         [data-nb-avatar] > img { max-width: 100% !important; max-height: 100% !important; }
