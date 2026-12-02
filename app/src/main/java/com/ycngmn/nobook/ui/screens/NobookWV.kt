@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -73,6 +74,9 @@ import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 
 private const val HOME_URL = "https://m.facebook.com/"
+
+// What the WebView's darkening turns Facebook's white into.
+private val DARKENED_PAGE = Color(0xFF121212)
 
 // Applied before the page renders, so nothing visibly changes afterwards: the Facebook wordmark is
 // hidden (brand_logo.js puts the noBook text in) and the square count badges are drawn as circles.
@@ -227,7 +231,11 @@ fun NobookWebView(
     val watchHistoryVM: WatchHistoryViewModel = viewModel(factory = WatchHistoryViewModel.Factory(context))
     val accountVM: AccountViewModel = viewModel(factory = AccountViewModel.Factory(context))
 
-    val themeColor by viewModel.themeColor
+    val pageColor by viewModel.themeColor
+    // The page still reports its light theme colour when the WebView darkens it: use the darkened
+    // colour for the bars and settings around it.
+    val themeColor =
+        if (isSystemInDarkTheme() && pageColor.luminance() > 0.5f) DARKENED_PAGE else pageColor
     // Manual handling to fix visual & padding bug on settings dialog.
     var isImmersiveMode by rememberSaveable { mutableStateOf(settingsVM.immersiveMode.value) }
 
@@ -413,6 +421,9 @@ fun NobookWebView(
                     domStorageEnabled = true
                     hideDefaultVideoPoster = true
                     mediaPlaybackRequiresUserGesture = false
+                    // m.facebook stays light even when told the system is dark, so the WebView
+                    // darkens it. Only takes effect while the app theme is dark (values-night).
+                    isAlgorithmicDarkeningAllowed = true
                 }
             }
 

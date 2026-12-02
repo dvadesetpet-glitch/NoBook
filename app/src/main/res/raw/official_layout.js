@@ -46,6 +46,11 @@
         /* Avatars (post headers, composer) never grow past their frame. Story ring avatars are
            excluded in JS (they sit inside a role=button and need no clamping). */
         [data-nb-avatar] > img { max-width: 100% !important; max-height: 100% !important; }
+        [data-nb-sep]::before { background-color: #000 !important; }
+        /* The 2px strips under the tabs stay light grey when darkened. */
+        @media (prefers-color-scheme: dark) {
+            [role="tablist"] [role="tab"] > [style*="height:2px"] { opacity: 0.15 !important; }
+        }
         /* Facebook's own pull-to-refresh spinner; pull_to_refresh.js draws Nobook's indicator. */
         .pull-to-refresh-spinner-container { visibility: hidden !important; }
         /* Spacer injected by JS (nb-bottom-spacer) pads the feed; nothing else needs padding-bottom. */
@@ -225,6 +230,19 @@
             if (r.width > 0 && r.width <= 64 && r.height > 0 && r.height <= 64) el.setAttribute('data-nb-avatar', '1');
         });
     };
+
+    // Dark mode: the WebView's darkening leaves the mid-grey screen background (it shows as the
+    // bars between posts) as it is, so those screens get marked and repainted.
+    const markSeparators = () => {
+        if (!matchMedia('(prefers-color-scheme: dark)').matches) return;
+        document.querySelectorAll('[data-mcomponent="MScreen"]:not([data-nb-sep])').forEach((el) => {
+            if (getComputedStyle(el, '::before').backgroundColor === 'rgb(188, 192, 196)') {
+                el.setAttribute('data-nb-sep', '1');
+            }
+        });
+    };
+    markSeparators();
+    setInterval(markSeparators, 1000);
 
     positionNavBar();
     ensureSpacer();
