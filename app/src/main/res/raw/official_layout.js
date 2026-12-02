@@ -155,6 +155,8 @@
     // The status composer: wide button near the top of the feed whose first child is the
     // pill (a role=button). Its aria-label is localized, so find it by shape.
     const markComposer = () => {
+        // Home feed only: elsewhere the same shape matches other rows (search history items).
+        if (location.pathname !== '/' && location.pathname !== '/home.php') return;
         const vw = window.innerWidth;
         const allBtns = document.querySelectorAll('[role="button"]:not([data-nb-composer])');
         allBtns.forEach((el) => {
