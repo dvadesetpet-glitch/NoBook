@@ -39,6 +39,10 @@
         [role="button"][data-mcomponent="MContainer"][aria-label*="reel video" i] {
             border-radius: 16px !important; overflow: hidden !important;
         }
+        /* Story cards, 12dp as in the official app. shortcut: English label ("View X's story"). */
+        [role="button"][data-mcomponent="MContainer"][aria-label^="View "][aria-label*="story" i] {
+            border-radius: 12px !important; overflow: hidden !important;
+        }
         /* Avatars (post headers, composer) never grow past their frame. Story ring avatars are
            excluded in JS (they sit inside a role=button and need no clamping). */
         [data-nb-avatar] > img { max-width: 100% !important; max-height: 100% !important; }
