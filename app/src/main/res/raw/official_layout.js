@@ -85,7 +85,8 @@
             display: flex !important; flex-direction: row !important; align-items: center !important;
         }
         ${REACTIONS} > [data-mcomponent="ImageArea"] { margin: 0 0 0 -2px !important; flex: 0 0 auto !important; }
-        ${REACTIONS} > [data-mcomponent="TextArea"] { display: none !important; }
+        /* $= also covers ServerTextArea, which the single post page uses for the count. */
+        ${REACTIONS} > [data-mcomponent$="TextArea"] { display: none !important; }
         ${ACTION_ROW} > [role="presentation"] { flex: 1 1 0 !important; margin: 0 !important; min-width: 0 !important; }
         /* Comment reaction badge ("993 👍😆"): when "12 h / Like / Reply" plus the badge don't fit
            (big system font), Facebook wraps it to a second line inside a fixed 24px row, so it
