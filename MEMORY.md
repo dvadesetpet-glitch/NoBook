@@ -70,7 +70,8 @@
 - Delete button → confirmation → viewModel.removeAccount(id) (also deletes its history) → wipeAccountProfile(id)
 - UI tests: run with `adb shell am instrument -w com.ycngmn.nobook.test.test/androidx.test.runner.AndroidJUnitRunner`; `connectedAndroidTest` uninstalls the app and its login
 - Reel/story/group-picture corners: `markCards()` in official_layout.js matches by shape (labels are localized)
-- versionName reset to 1.60 (next release after v1.59); versionCode keeps increasing (42)
+- versionName reset to 1.60 (next release after v1.59), now 1.61; versionCode keeps increasing (43)
+- Action row: labels are "Comment, N" / "Share, N"; reaction icons are images, never set their height to auto
 - Add button → AddAccountDialog → viewModel.addAccount(name, email)
 
 **Key files created:**
