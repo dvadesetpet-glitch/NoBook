@@ -29,7 +29,7 @@
     const stateFor = (v) => {
         let s = state.get(v);
         if (!s || s.key !== keyOf(v)) {
-            s = { key: keyOf(v), userPaused: false, unmuted: false, checked: false, stoppedByUs: false };
+            s = { key: keyOf(v), userPaused: false, unmuted: false, checked: false, stoppedByUs: false, held: false };
             state.set(v, s);
         }
         return s;
@@ -52,6 +52,39 @@
         stateFor(v).stoppedByUs = true;
         v.pause();
     };
+
+    // The app calls this when it goes to the background: the clip on screen, and any that is
+    // playing, stays paused until it is tapped.
+    window.nbHoldMedia = () => {
+        const current = currentVideo();
+        document.querySelectorAll('video').forEach((v) => {
+            if (v !== current && v.paused) return;
+            stateFor(v).held = true;
+            v.pause();
+        });
+        document.querySelectorAll('audio').forEach((a) => a.pause());
+    };
+
+    // Facebook's player may restart a held clip by itself on return.
+    document.addEventListener('play', (e) => {
+        if (e.target.tagName !== 'VIDEO' || !stateFor(e.target).held) return;
+        if (touchedRecently(600)) stateFor(e.target).held = false;
+        else e.target.pause();
+    }, true);
+
+    // The player may still believe a held clip is playing, so start it on a tap ourselves.
+    document.addEventListener('click', (e) => {
+        setTimeout(() => {
+            document.querySelectorAll('video').forEach((v) => {
+                const s = state.get(v);
+                if (!s || !s.held) return;
+                const r = v.getBoundingClientRect();
+                if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+                s.held = false;
+                v.play().catch(() => {});
+            });
+        }, 200);
+    }, true);
 
     // The player facing a pause it did not make: a pause shortly after a tap is the user's.
     document.addEventListener('pause', (e) => {
@@ -112,7 +145,7 @@
                 v.muted = false;
                 s.unmuted = true;
             }
-            if (v.paused && !v.ended && !s.userPaused) v.play().catch(() => {});
+            if (v.paused && !v.ended && !s.userPaused && !s.held) v.play().catch(() => {});
         } else if (!s.checked) {
             // This script can load after the clip already started, so each clip is checked once.
             s.checked = true;

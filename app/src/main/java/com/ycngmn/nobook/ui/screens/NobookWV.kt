@@ -343,7 +343,8 @@ fun NobookWebView(
     }
 
     // Stop sound when the app goes to the background: pause every video/audio on the page and
-    // pause the WebView. On return the WebView resumes but media stays paused until tapped.
+    // pause the WebView. On return the WebView resumes but media stays paused until tapped
+    // (autoplay.js holds it; without that its own timer would start the clip again).
     val lifecycle = (activity as? LifecycleOwner)?.lifecycle
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
@@ -356,7 +357,8 @@ fun NobookWebView(
                 // JS runs before onPause() so the WebView doesn't suspend its own queue first.
                 Lifecycle.Event.ON_STOP -> {
                     webView.evaluateJavascript(
-                        "document.querySelectorAll('video,audio').forEach(m=>{try{m.pause()}catch(e){}})",
+                        "window.nbHoldMedia ? window.nbHoldMedia() : " +
+                            "document.querySelectorAll('video,audio').forEach(m=>{try{m.pause()}catch(e){}})",
                         null
                     )
                     webView.onPause()
