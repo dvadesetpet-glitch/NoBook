@@ -10,9 +10,12 @@
     const LIKE = '[role="button"]:is([aria-label*="more reactions"], [aria-label*="like, "])';
     // Not inside .fixed-container: the photo viewer's own dark action bar keeps Facebook's layout.
     const ACTION_ROW = `div:has(> ${LIKE}):not(.fixed-container *)`;
-    const ACTION_BTN = `${ACTION_ROW} > :is(${LIKE}, [role="button"][aria-label$="comment"], ` +
-        '[role="button"][aria-label$="comments"], [role="button"][aria-label$="share"], ' +
-        'div:not([role]):not(:first-child))';
+    // Labels changed from "... comment" / "... share" to "Comment, 41" / "Share": match both.
+    const COMMENT = '[role="button"]:is([aria-label^="Comment"], [aria-label$="comment"], [aria-label$="comments"])';
+    const SHARE = '[role="button"]:is([aria-label^="Share"], [aria-label$="share"])';
+    const ACTION_BTN = `${ACTION_ROW} > :is(${LIKE}, ${COMMENT}, ${SHARE}, div:not([role]):not(:first-child))`;
+    // The "211 reacted" button: whatever in the row is not like, comment or share.
+    const REACTIONS = `${ACTION_ROW} > [role="button"]:not(:is(${LIKE}, ${COMMENT}, ${SHARE}))`;
     const css = `
         /* Plain header icons, no grey circles (drawn by ::before). Labels end in "Facebook"
            in every language (Search Facebook / Pretraži Facebook / ...). */
@@ -60,9 +63,11 @@
             height: 46px !important; padding: 0 0 0 10px !important; box-sizing: border-box !important;
         }
         ${ACTION_BTN} {
-            margin: 0 16px 0 0 !important; width: auto !important; height: 46px !important;
+            margin: 0 22px 0 0 !important; width: auto !important; height: 46px !important;
             display: flex !important; flex-direction: row !important; align-items: center !important;
         }
+        /* Mid grey like the official app; opacity keeps the blue of a pressed Like. */
+        ${ACTION_BTN} > div { opacity: 0.78 !important; }
         ${ACTION_BTN} > div {
             width: auto !important; height: auto !important; margin: 0 !important; padding: 0 !important;
             display: flex !important; flex-direction: row !important; align-items: center !important;
@@ -72,23 +77,16 @@
         ${ACTION_BTN} > div > div + div { margin: 0 0 0 3px !important; padding-right: 4px !important; }
         ${ACTION_BTN} > div > div + div:not(:has(span)) { display: none !important; }
         ${ACTION_BTN} > div > div + div span { font-size: 14px !important; font-weight: 500 !important; }
-        /* The "211 reacted / 46 comments" summary line: as in the official app only the reaction
-           icons stay, pushed to the right; the counts sit next to the action icons instead. */
-        ${ACTION_ROW} > [role="button"]:not(:is(${LIKE}, [aria-label$="comment"], [aria-label$="comments"], [aria-label$="share"], [aria-label$="reacted"])) {
-            order: 99 !important; margin: 0 10px 0 auto !important; width: auto !important;
+        /* As in the official app only the reaction icons stay, pushed to the right; the counts sit
+           next to the action icons instead. The icons are images: their own size must stay. */
+        ${REACTIONS} {
+            order: 99 !important; margin: 0 12px 0 auto !important; width: auto !important;
             height: 46px !important; flex: 0 0 auto !important;
             display: flex !important; flex-direction: row !important; align-items: center !important;
         }
-        ${ACTION_ROW} > [role="button"]:not(:is(${LIKE}, [aria-label$="comment"], [aria-label$="comments"], [aria-label$="share"], [aria-label$="reacted"])) > :first-child {
-            margin: 0 !important; height: auto !important; padding-right: 8px !important;
-        }
-        /* Reaction icons: the heart has a notch cut for the previous icon, so overlap them slightly. */
-        ${ACTION_ROW} > [role="button"]:not(:is(${LIKE}, [aria-label$="comment"], [aria-label$="comments"], [aria-label$="share"], [aria-label$="reacted"])) > :first-child > :nth-child(2) { margin-left: 15px !important; }
-        ${ACTION_ROW} > [role="button"]:not(:is(${LIKE}, [aria-label$="comment"], [aria-label$="comments"], [aria-label$="share"], [aria-label$="reacted"])) > :first-child > :nth-child(3) { margin-left: 30px !important; }
-        ${ACTION_ROW} > [role="button"]:not(:is(${LIKE}, [aria-label$="comment"], [aria-label$="comments"], [aria-label$="share"], [aria-label$="reacted"])) > :first-child > :nth-child(4) { margin-left: 45px !important; }
-        ${ACTION_ROW} > [role="button"]:not(:is(${LIKE}, [aria-label$="comment"], [aria-label$="comments"], [aria-label$="share"], [aria-label$="reacted"])) > :not(:first-child) { display: none !important; }
+        ${REACTIONS} > [data-mcomponent="ImageArea"] { margin: 0 0 0 -2px !important; flex: 0 0 auto !important; }
+        ${REACTIONS} > [data-mcomponent="TextArea"] { display: none !important; }
         ${ACTION_ROW} > [role="presentation"] { flex: 1 1 0 !important; margin: 0 !important; min-width: 0 !important; }
-        ${ACTION_ROW} > [role="button"][aria-label$="reacted"] { margin: 0 0 0 auto !important; }
         /* Comment reaction badge ("993 👍😆"): when "12 h / Like / Reply" plus the badge don't fit
            (big system font), Facebook wraps it to a second line inside a fixed 24px row, so it
            overlaps the "View previous replies" line. Keep it on the first line, right-aligned. */
@@ -173,8 +171,11 @@
         allBtns.forEach((el) => {
             const r = el.getBoundingClientRect();
             if (r.width < vw * 0.4 || r.width > vw * 0.95) return;
-            if (r.height < 10 || r.height > 60) return;
-            if (r.top < 0 || r.top > 300) return;
+            // The pill is 36px at the top of the page. Post titles are lower (about 21px) and only
+            // reach the top of the screen by scrolling, so measure from the top of the page.
+            if (r.height < 30 || r.height > 60) return;
+            const pageTop = r.top + window.scrollY;
+            if (pageTop < 0 || pageTop > 200) return;
             el.setAttribute('data-nb-composer', '1');
             if (el.parentElement) el.parentElement.setAttribute('data-nb-composer-row', '1');
         });
